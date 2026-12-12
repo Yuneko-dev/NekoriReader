@@ -49,4 +49,4 @@ declare global {
     /** Available during reader boot and removed when its document is disposed. */
     nekori?: ReaderApi;
   }
-}\n
+}

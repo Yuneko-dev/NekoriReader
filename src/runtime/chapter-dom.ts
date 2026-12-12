@@ -100,4 +100,4 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function stringField(payload: unknown, name: string): string {
   if (!isRecord(payload) || typeof payload[name] !== 'string') throw new TypeError(`${name} must be a string`);
   return payload[name];
-}\n
+}

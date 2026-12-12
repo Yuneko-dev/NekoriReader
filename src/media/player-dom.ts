@@ -75,4 +75,4 @@ export class PlayerDomFactory {
   }
 }
 
-export { stripUnsupportedControls } from "./player-controls.ts";\n
+export { stripUnsupportedControls } from "./player-controls.ts";
