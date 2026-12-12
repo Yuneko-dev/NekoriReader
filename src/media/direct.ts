@@ -14,7 +14,7 @@ export interface HlsSource {
   readonly engine: { readonly hlsJs: Record<string, unknown> };
 }
 
-export function buildHlsSource(_url: string, config: Record<string, unknown>, debug = Boolean(config.debug)): HlsSource {
+export function buildHlsSource(config: Record<string, unknown>, debug = Boolean(config.debug)): HlsSource {
   return {
     preferPlayback: "mse",
     type: "application/vnd.apple.mpegurl",

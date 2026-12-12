@@ -46,7 +46,6 @@ export class PlayerController implements PlayerDelegate {
   private iframeElement: HTMLIFrameElement | null = null;
   private resumeOverlay: HTMLDivElement | null = null;
   private nextUpPopup: HTMLDivElement | null = null;
-  private hlsInstance: unknown = null;
   private dashInstance: VideoEngine | null = null;
   private progress: PlaybackProgress | null = null;
   private nextUpDismissed = false;
@@ -95,8 +94,7 @@ export class PlayerController implements PlayerDelegate {
     return this.playAdaptive("HLS", "hlsjs-video", url, (video) => {
       const Hls = this.view.Hls;
       if (!Hls || !Hls.isSupported()) throw new Error("hls.js is unavailable");
-      video.source = buildHlsSource(url, { debug: this.debugEnabled, ...customConfig });
-      this.hlsInstance = video.engine || null;
+      video.source = buildHlsSource({ debug: this.debugEnabled, ...customConfig });
     });
   }
 
@@ -210,7 +208,6 @@ export class PlayerController implements PlayerDelegate {
   private destroyCurrentMedia(): void {
     this.resumePrompt.cancel();
     this.dashInstance?.attachSource?.(null);
-    this.hlsInstance = null;
     this.dashInstance = null;
     this.progress?.dispose();
     this.progress = null;

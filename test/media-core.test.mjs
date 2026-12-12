@@ -19,7 +19,7 @@ test('direct dispatch covers only the four chapter directive types', () => {
 
 test('playback forces fragment capture off even when plugin config asks for it', () => {
   // Upstream HLS vendor option, paired with the bundled fragment-capture patch.
-  const source = buildHlsSource('https://media.test/a.m3u8', { debug: true, nekoriCaptureFragments: true });
+  const source = buildHlsSource({ debug: true, nekoriCaptureFragments: true });
   assert.equal(source.type, 'application/vnd.apple.mpegurl');
   assert.equal(source.engine.hlsJs.nekoriCaptureFragments, false);
   assert.equal(source.engine.hlsJs.startFragPrefetch, undefined);

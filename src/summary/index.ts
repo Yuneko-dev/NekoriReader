@@ -4,7 +4,6 @@ import { findChapter } from '../interactions/selection.ts';
 import summaryCss from '../styles/summary.css?inline';
 
 const HOST_TAG = 'nekori-chapter-summary';
-export type SummaryState = 'loading' | 'ready' | 'failed' | 'cancelled';
 
 interface SummaryLabels {
   title: string;

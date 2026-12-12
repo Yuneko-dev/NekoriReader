@@ -45,25 +45,6 @@ nekori-chapter {
     margin-block-end: 0;
 }
 
-#nekori-image-modal {
-    z-index: 9999998;
-}
-
-#nekori-image-modal-image {
-    max-width: 100%;
-    min-height: 0;
-    margin: 0;
-    background: none;
-}
-
-#nekori-tts-controller {
-    z-index: 9999999;
-}
-
-#nekori-tts-controller button {
-    touch-action: none;
-}
-
 b[data-nekori-bionic] {
     font-weight: 700;
 }

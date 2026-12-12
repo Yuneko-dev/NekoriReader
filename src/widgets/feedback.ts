@@ -100,23 +100,23 @@ function createFeedbackHost(
   const actions = van.tags.div({ class: 'actions' });
   const dismissLabel = optionalString(payload.dismissLabel);
   if (payload.presentation === 'boundary' || dismissLabel !== null) {
-    actions.append(makeButton(document, dismissLabel ?? 'Dismiss', 'dismiss', dismiss));
+    actions.append(makeButton(dismissLabel ?? 'Dismiss', 'dismiss', dismiss));
   }
   if (typeof payload.retryLabel === 'string') {
-    actions.append(makeButton(document, payload.retryLabel, 'retry', () => {
+    actions.append(makeButton(payload.retryLabel, 'retry', () => {
       dismiss();
       host.emit('feedback.retry', {});
     }));
   }
   if (trace !== null && typeof payload.copyLabel === 'string') {
-    actions.append(makeButton(document, payload.copyLabel, 'copy', () => host.emit('clipboard.copy', { text: trace })));
+    actions.append(makeButton(payload.copyLabel, 'copy', () => host.emit('clipboard.copy', { text: trace })));
   }
   if (actions.childElementCount > 0) card.append(actions);
   shadow.append(style, card);
   return feedbackHost;
 }
 
-function makeButton(document: Document, label: string, action: string, onClick: () => void): HTMLButtonElement {
+function makeButton(label: string, action: string, onClick: () => void): HTMLButtonElement {
   const button = van.tags.button({ type: 'button', class: `action action-${action}` }, label);
   button.addEventListener('click', onClick);
   return button;
