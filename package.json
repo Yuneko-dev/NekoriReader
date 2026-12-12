@@ -1,0 +1,45 @@
+{
+  "name": "@nekori/reader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared Chromium reader for Nekori Android and the Electron plugin preview",
+  "license": "Apache-2.0",
+  "files": [
+    "dist",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles.css": "./dist/styles/reader.css",
+    "./reader.js": "./dist/assets/reader.js",
+    "./download.js": "./dist/assets/download.js",
+    "./skeleton.js": "./dist/assets/skeleton.js",
+    "./vendor/*": "./dist/vendor/*",
+    "./skeleton.css": "./dist/styles/skeleton.css",
+    "./metafile.json": "./dist/metafile.json"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src --ext .ts",
+    "test": "node test-unit.mjs",
+    "browser": "node browser-tests.mjs",
+    "check": "npm run typecheck && npm run lint && npm run build && npm test",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "vanjs-core": "1.6.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@typescript-eslint/eslint-plugin": "8.58.0",
+    "@typescript-eslint/parser": "8.58.0",
+    "esbuild": "0.25.9",
+    "eslint": "8.57.1",
+    "typescript": "5.9.3"
+  }
+}
