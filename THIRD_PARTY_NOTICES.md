@@ -1,6 +1,8 @@
 # Third-party software
 
-NekoriReader uses VanJS and includes offline media libraries derived from the Nekori Android reader. HLS.js is modified to facilitate media downloads; Video.js is customized for the embedded player. The list below groups identical license texts.
+NekoriReader bundles VanJS for document widgets and ships two separate offline media scripts derived from the Nekori Android reader. `hls.min.js` contains HLS.js modifications for downloads. `videojs.min.js` registers Video.js player, skin and streaming elements for embedded playback. The list below groups identical license texts.
+
+The package exports `@nekori/reader/vendor/shipped-libraries.json` for media library versions and license identifiers, `@nekori/reader/vendor/sha256.json` for the two script digests, and `@nekori/reader/metafile.json` for the classic reader, download and skeleton script inputs.
 
 ## @videojs/core@10.0.1, @videojs/html@10.0.1, @videojs/utils@10.0.1, @videojs/store@10.0.1, @videojs/element@10.0.1, @videojs/media@10.0.1, @videojs/hlsjs-video@10.0.1, @videojs/native-hls-video@10.0.1, @videojs/dash-video@10.0.1
 
