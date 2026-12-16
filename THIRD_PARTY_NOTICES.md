@@ -4,7 +4,7 @@ NekoriReader bundles VanJS for document widgets and ships two separate offline m
 
 The package exports `@nekori/reader/vendor/shipped-libraries.json` for media library versions and license identifiers, `@nekori/reader/vendor/sha256.json` for the two script digests, and `@nekori/reader/metafile.json` for the classic reader, download and skeleton script inputs.
 
-## @videojs/core@10.0.1, @videojs/html@10.0.1, @videojs/utils@10.0.1, @videojs/store@10.0.1, @videojs/element@10.0.1, @videojs/media@10.0.1, @videojs/hlsjs-video@10.0.1, @videojs/native-hls-video@10.0.1, @videojs/dash-video@10.0.1
+## @videojs/core@10.9.0, @videojs/html@10.9.0, @videojs/utils@10.9.0, @videojs/store@10.9.0, @videojs/element@10.9.0, @videojs/media@10.9.0, @videojs/hlsjs-video@10.9.0, @videojs/spf@10.9.0, @videojs/native-hls-video@10.9.0, @videojs/dash-video@10.9.0
 
 Copyright 2025-present Video.js contributors
 
@@ -74,7 +74,7 @@ The copyright in this software is being made available under the BSD License, in
 
 **THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.**
 
-## hls.js@1.7.3
+## hls.js@1.7.5
 
 Copyright (c) 2017 Dailymotion (http://www.dailymotion.com)
 
@@ -105,7 +105,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-## vanjs-core@1.6.1
+## vanjs-core@1.6.2
 
 MIT License
 
