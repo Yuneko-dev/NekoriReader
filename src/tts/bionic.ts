@@ -4,7 +4,7 @@ const MARKER = 'data-nekori-bionic';
 const EXCLUDED = [
   'script', 'style', 'code', 'pre', 'textarea', 'button', '[contenteditable="true"]',
   '#nekori-image-modal', '#nekori-tts-controller', '#nekori-next-chapter',
-  'nekori-chapter-summary', `b[${MARKER}]`,
+  'nekori-chapter-summary', 'nekori-reader-feedback', 'nekori-image-error', `b[${MARKER}]`,
 ].join(',');
 
 export function fixationLength(word: string): number {

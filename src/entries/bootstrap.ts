@@ -9,6 +9,7 @@ import type { ReaderHost, Unsubscribe } from '../protocol/reader-api.ts';
 export function startReaderDocument(
   documentRoot: Document,
   installGestures?: (host: ReaderHost) => Unsubscribe,
+  installImageErrors?: (host: ReaderHost, documentRoot?: Document) => Unsubscribe,
 ): ReturnType<typeof createReader> {
   const view = documentRoot.defaultView;
   if (!view) throw new Error('Reader document has no window');
@@ -26,6 +27,7 @@ export function startReaderDocument(
   if (!transport) throw new Error('Native reader transport is unavailable');
   const host = createRuntimeHost({ root, config, transport });
   if (config.mode !== 'download' && installGestures) host.onDispose(installGestures(host));
+  if (config.mode !== 'download' && installImageErrors) host.onDispose(installImageErrors(host, documentRoot));
   host.boot();
   return createReader({ root, host, config });
 }

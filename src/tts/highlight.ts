@@ -1,6 +1,13 @@
 import type { ReaderHost, Unsubscribe } from '../protocol/reader-api.ts';
 import type { ReaderLayout } from '../protocol/reader-api.ts';
-import { extractParagraphText, firstVisibleParagraph, readableParagraphs, taggedParagraph } from './paragraphs.ts';
+import {
+  extractParagraphText,
+  firstVisibleParagraph,
+  hasChapterImages,
+  readableParagraphs,
+  taggedParagraph,
+  type TtsReadImagesMode,
+} from './paragraphs.ts';
 
 const HIGHLIGHT_CLASS = 'nekori-tts-highlight';
 
@@ -8,7 +15,16 @@ export function registerTtsDomCommands(host: ReaderHost, layout: ReaderLayout | 
   return [
     host.onCommand('tts.extractText', (payload) => {
       const chapterId = optionalChapterId(payload);
-      return extractParagraphText(host.root, chapterId, host.config.ttsNormalizationRules);
+      const readImages = optionalReadImages(payload);
+      const imageLabel = host.strings?.ttsImageLabel ?? host.config.strings?.ttsImageLabel;
+      return extractParagraphText(host.root, chapterId, host.config.ttsNormalizationRules, {
+        readImages,
+        imageLabel,
+      });
+    }),
+    host.onCommand('tts.hasImages', (payload) => {
+      const chapterId = optionalChapterId(payload);
+      return hasChapterImages(host.root, chapterId);
     }),
     host.onCommand('tts.firstVisibleParagraph', (payload) => {
       const chapterId = optionalChapterId(payload);
@@ -57,6 +73,12 @@ function optionalChapterId(value: unknown): string | null {
   if (!isRecord(value) || value.chapterId === null || value.chapterId === undefined) return null;
   if (typeof value.chapterId !== 'string') throw new TypeError('Expected chapterId string or null');
   return value.chapterId;
+}
+
+function optionalReadImages(value: unknown): TtsReadImagesMode {
+  if (!isRecord(value) || value.readImages === null || value.readImages === undefined) return 'off';
+  if (value.readImages === 'off' || value.readImages === 'image' || value.readImages === 'alt') return value.readImages;
+  throw new TypeError("Expected readImages to be 'off', 'image', or 'alt'");
 }
 
 function safeColor(value: unknown): string | null {

@@ -121,6 +121,7 @@ test('dispatches only registered native commands and returns a result', async ()
 test('cancelling a pending request rejects it and sends a cancel envelope', async () => {
   const transport = new TestTransport();
   const session = createRuntimeSession(config, transport);
+  await session.start();
   const controller = new AbortController();
   const request = session.request('media.requestProtectedPlayback', { url: 'https://example.test' }, controller.signal);
   const requestId = transport.sent.at(-1).requestId;
@@ -134,6 +135,7 @@ test('cancelling a pending request rejects it and sends a cancel envelope', asyn
 test('ignores late replies after cancellation and rejects stale inbound documents', async () => {
   const transport = new TestTransport();
   const session = createRuntimeSession(config, transport);
+  await session.start();
   const controller = new AbortController();
   const request = session.request('media.requestProtectedPlayback', {}, controller.signal);
   const requestId = transport.sent.at(-1).requestId;

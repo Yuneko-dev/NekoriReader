@@ -91,3 +91,38 @@ browserTest(test, 'discard restores the first edit snapshot and never replaces a
     assert.equal(await page.evaluate(() => window.editTest.events.filter(event => event.name === 'edit.save').length), 0);
   } finally { await page.close(); await browser.close(); }
 });
+
+browserTest(test, 'edit enter, discard, and saveAndExit strip nekori-image-error and data-nekori-image-failed', async () => {
+  const browser = await chromium.launch({ executablePath: chromiumPath });
+  const markup = '<nekori-chapter data-nekori-chapter-id="9223372036854775807">' +
+    '<p>Before</p><img src="https://cdn.test/broken.png" data-nekori-image-failed="1">' +
+    '<nekori-image-error contenteditable="false"></nekori-image-error><p>After</p></nekori-chapter>';
+  const page = await mount(browser, markup);
+  try {
+    const result = await page.evaluate(() => {
+      window.editTest.commands.get('edit.enter')({});
+      const chapterEl = document.querySelector('nekori-chapter');
+      chapterEl.querySelector('p').textContent = 'Changed';
+      window.editTest.commands.get('edit.discard')({});
+      const afterDiscard = chapterEl.innerHTML;
+
+      // Re-add an error box and failed attribute before entering and saving.
+      const img = chapterEl.querySelector('img');
+      img.setAttribute('data-nekori-image-failed', '1');
+      const box = document.createElement('nekori-image-error');
+      box.setAttribute('contenteditable', 'false');
+      img.after(box);
+
+      window.editTest.commands.get('edit.enter')({});
+      chapterEl.querySelector('p').textContent = 'Saved text';
+      window.editTest.commands.get('edit.exit')({});
+      const saved = JSON.parse(window.editTest.events.find((event) => event.name === 'edit.save').payload.content);
+      return { afterDiscard, saved };
+    });
+
+    assert.equal(result.afterDiscard, '<p>Before</p><img src="https://cdn.test/broken.png"><p>After</p>');
+    assert.deepEqual(result.saved, [
+      { id: '9223372036854775807', content: '<p>Saved text</p><img src="https://cdn.test/broken.png"><p>After</p>' },
+    ]);
+  } finally { await page.close(); await browser.close(); }
+});

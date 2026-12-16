@@ -41,7 +41,7 @@ export interface ReaderEventMap {
   'chapter.markShort': Record<string, never>;
   'chapter.retry': Record<string, never>;
   'feedback.retry': Record<string, never>;
-  'clipboard.copy': { text: string };
+  'clipboard.copy': { text: string; kind?: string };
   'media.playLocalVideo': Record<string, never>;
   'navigation.openNext': Record<string, never>;
   'navigation.previous': Record<string, never>;
@@ -60,7 +60,7 @@ export interface ReaderEventMap {
 }
 
 export type ReaderEventName = keyof ReaderEventMap;
-export type ReaderRequestName = 'media.requestProtectedPlayback';
+export type ReaderRequestName = 'media.requestProtectedPlayback' | 'image.errorReason';
 
 export type ReaderCommandName =
   | 'document.configure' | 'document.patchState' | 'chapter.append' | 'chapter.remove' | 'chapter.reveal' | 'chapter.resetTracking'
@@ -68,7 +68,7 @@ export type ReaderCommandName =
   | 'chapter.setLoadingNext' | 'chapter.setNoMore' | 'scroll.restoreVertical' | 'scroll.byViewport'
   | 'scroll.seekVertical' | 'scroll.autoStart' | 'scroll.autoStop' | 'scroll.autoStatus' | 'layout.configure'
   | 'layout.move' | 'layout.seekUnit' | 'layout.seekPercent' | 'layout.reflow' | 'layout.prepareTurn'
-  | 'layout.finishTurn' | 'tts.highlight' | 'tts.clearHighlight' | 'tts.extractText'
+  | 'layout.finishTurn' | 'tts.highlight' | 'tts.clearHighlight' | 'tts.extractText' | 'tts.hasImages'
   | 'tts.firstVisibleParagraph' | 'tts.taggedParagraph' | 'selection.read' | 'selection.readAnchor'
   | 'selection.clear' | 'selection.blur' | 'style.apply' | 'ui.configure' | 'ui.setTtsEnabled'
   | 'ui.setBionic' | 'ui.refresh' | 'ui.configureNextChapter' | 'scrollTracking.configure' | 'anchors.install'

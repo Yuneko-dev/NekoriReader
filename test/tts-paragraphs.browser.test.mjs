@@ -22,12 +22,19 @@ async function bundleTtsCommands() {
     absWorkingDir: packageDir,
     stdin: {
       contents: `
+        import { createBionicReading } from './src/tts/bionic.ts';
         import { registerTtsDomCommands } from './src/tts/highlight.ts';
         import { readableBlockAtPoint } from './src/tts/paragraphs.ts';
+        window.createBionicReading = createBionicReading;
         window.findTtsBlockAtPoint = readableBlockAtPoint;
         window.makeTtsHarness = (root, config) => {
           const commands = new Map();
-          const host = { root, config, onCommand(name, handler) { commands.set(name, handler); return () => {}; } };
+          const host = {
+            root,
+            config,
+            strings: config.strings ?? {},
+            onCommand(name, handler) { commands.set(name, handler); return () => {}; },
+          };
           registerTtsDomCommands(host, null);
           return commands;
         };
@@ -91,6 +98,90 @@ browserTest(test, 'TTS text, visible position, highlight, hover target, and cons
       taggedAgain: -1,
       markerConsumed: true,
       hoverBlock: 'list-item',
+    });
+    await page.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+browserTest(test, 'TTS hasImages, readImages announcements, and bionic exclusions cover images and error/feedback elements', async () => {
+  const browser = await chromium.launch({ executablePath: chromiumPath });
+  try {
+    const page = await browser.newPage({ viewport: { width: 480, height: 700 } });
+    await page.setContent(`<main id="reader">
+      <div id="nekori-image-modal"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Modal"></div>
+      <nekori-chapter data-nekori-chapter-id="mixed">
+        <p id="p0">Opening paragraph.</p>
+        <img src="https://example.test/1.png" alt="  Castle at dawn!  ">
+        <p id="p1">Middle paragraph.</p>
+        <img src="https://example.test/2.png" alt="   ">
+        <nekori-image-error><p>Error box light text</p><img src="https://example.test/ignored.png" alt="Ignored"></nekori-image-error>
+        <nekori-reader-feedback><p>Feedback light text</p><img src="https://example.test/ignored2.png" alt="Ignored2"></nekori-reader-feedback>
+        <nekori-chapter-summary><p>Summary light text</p><img src="https://example.test/ignored3.png" alt="Ignored3"></nekori-chapter-summary>
+      </nekori-chapter>
+      <nekori-chapter data-nekori-chapter-id="only-images">
+        <img src="https://example.test/a.png" alt="First plate">
+        <img src="https://example.test/b.png" alt="Second plate?">
+      </nekori-chapter>
+      <nekori-chapter data-nekori-chapter-id="no-images">
+        <p>Plain prose only.</p>
+        <nekori-image-error><img src="https://example.test/in-error.png"></nekori-image-error>
+        <nekori-chapter-summary><img src="https://example.test/in-summary.png"></nekori-chapter-summary>
+        <nekori-reader-feedback><img src="https://example.test/in-feedback.png"></nekori-reader-feedback>
+      </nekori-chapter>
+    </main>`);
+    await page.addScriptTag({ content: await bundleTtsCommands() });
+    const result = await page.evaluate((normalizationRules) => {
+      const root = document.querySelector('#reader');
+      const commands = window.makeTtsHarness(root, { ttsNormalizationRules: normalizationRules, strings: {} });
+      const run = (name, payload = {}) => commands.get(name)(payload, new AbortController().signal);
+
+      const localizedCommands = window.makeTtsHarness(root, {
+        ttsNormalizationRules: normalizationRules,
+        strings: { ttsImageLabel: 'Hình ảnh' },
+      });
+      const runLocalized = (name, payload = {}) => localizedCommands.get(name)(payload, new AbortController().signal);
+
+      const bionic = window.createBionicReading(root, true, () => false);
+      const bionicCounts = {
+        chapterBold: document.querySelectorAll('nekori-chapter[data-nekori-chapter-id="mixed"] > p b[data-nekori-bionic]').length,
+        errorBoxBold: document.querySelectorAll('nekori-image-error b[data-nekori-bionic]').length,
+        feedbackBold: document.querySelectorAll('nekori-reader-feedback b[data-nekori-bionic]').length,
+        summaryBold: document.querySelectorAll('nekori-chapter-summary b[data-nekori-bionic]').length,
+      };
+      bionic.dispose();
+
+      return {
+        hasMixed: run('tts.hasImages', { chapterId: 'mixed' }),
+        hasOnlyImages: run('tts.hasImages', { chapterId: 'only-images' }),
+        hasNoImages: run('tts.hasImages', { chapterId: 'no-images' }),
+        off: run('tts.extractText', { chapterId: 'mixed', readImages: 'off' }),
+        imageMode: run('tts.extractText', { chapterId: 'mixed', readImages: 'image' }),
+        altMode: run('tts.extractText', { chapterId: 'mixed', readImages: 'alt' }),
+        localizedAlt: runLocalized('tts.extractText', { chapterId: 'mixed', readImages: 'alt' }),
+        onlyImagesAlt: run('tts.extractText', { chapterId: 'only-images', readImages: 'alt' }),
+        onlyImagesOff: run('tts.extractText', { chapterId: 'only-images', readImages: 'off' }),
+        bionicCounts,
+      };
+    }, rules);
+
+    assert.deepEqual(result, {
+      hasMixed: true,
+      hasOnlyImages: true,
+      hasNoImages: false,
+      off: 'Opening paragraph.\nMiddle paragraph.',
+      imageMode: 'Opening paragraph.\nImage. Middle paragraph. Image.',
+      altMode: 'Opening paragraph.\nImage. Castle at dawn! Middle paragraph. Image.',
+      localizedAlt: 'Opening paragraph.\nHình ảnh. Castle at dawn! Middle paragraph. Hình ảnh.',
+      onlyImagesAlt: 'Image. First plate.\nImage. Second plate?',
+      onlyImagesOff: '',
+      bionicCounts: {
+        chapterBold: 4,
+        errorBoxBold: 0,
+        feedbackBold: 0,
+        summaryBold: 0,
+      },
     });
     await page.close();
   } finally {

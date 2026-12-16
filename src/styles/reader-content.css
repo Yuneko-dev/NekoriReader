@@ -37,6 +37,22 @@ img.is-loaded {
     background: none;
 }
 
+img[data-nekori-image-failed] {
+    display: none !important;
+}
+
+nekori-image-error {
+    display: block;
+    box-sizing: border-box;
+    max-inline-size: 100%;
+    break-inside: avoid;
+    page-break-inside: avoid;
+}
+
+nekori-image-error[hidden] {
+    display: none !important;
+}
+
 div:has(> table):not(.nekori-reader) {
     overflow: auto;
 }

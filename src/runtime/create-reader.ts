@@ -2,6 +2,7 @@ import { resolveReaderFeatures } from './features.ts';
 import { createLayout, createScrollTracking, observeShortChapter, type ScrollTrackingController } from '../layout/index.ts';
 import { createPlayer } from '../media/index.ts';
 import { createWidgets } from '../widgets/index.ts';
+import { installImageErrorCapture } from '../widgets/image-errors.ts';
 import { executeSourceScript } from '../widgets/snippets.ts';
 import { CHAPTER_ID_ATTR, CHAPTER_TAG_NAME } from '../chapters/metadata.ts';
 import { appendChapter, initializeInitialContent, removeChapter } from './chapter-dom.ts';
@@ -28,6 +29,9 @@ export function createReader({ root, host, config }: CreateReaderOptions): Reade
   const global = view as Window & { nekori?: ReaderApi };
 
   const features = resolveReaderFeatures(config);
+  let disposeImageErrorCapture: (() => void) | null = features.widgets
+    ? installImageErrorCapture(host, root.ownerDocument)
+    : null;
   const api: ReaderApi = {
     features,
     get config() { return host.config; },
@@ -45,6 +49,8 @@ export function createReader({ root, host, config }: CreateReaderOptions): Reade
       player?.dispose();
       disposeTracking?.();
       disposeWidgets?.();
+      disposeImageErrorCapture?.();
+      disposeImageErrorCapture = null;
       disposeShortChapterObserver?.();
       layout?.dispose();
       if (global.nekori === api) delete global.nekori;

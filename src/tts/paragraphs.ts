@@ -3,10 +3,27 @@ import type { ReaderConfig } from '../protocol/reader-config.ts';
 
 export type TtsNormalizationRule = NonNullable<ReaderConfig['ttsNormalizationRules']>[number];
 export type TtsTextNormalizer = (text: string) => string;
+export type TtsReadImagesMode = 'off' | 'image' | 'alt';
+
+export interface ExtractParagraphTextOptions {
+  readImages?: TtsReadImagesMode;
+  imageLabel?: string | undefined;
+}
 
 const INLINE_NODE_NAMES = new Set(['#text', 'B', 'I', 'SPAN', 'EM', 'BR', 'STRONG', 'A']);
 const SKIPPED_NODE_NAMES = new Set(['STYLE', 'SCRIPT', 'NOSCRIPT', 'TEMPLATE', 'IFRAME']);
 const INTERNAL_ELEMENT_IDS = new Set(['nekori-title-novel']);
+const EXCLUDED_CONTAINERS = [
+  '#nekori-image-modal',
+  '#nekori-tts-controller',
+  '#nekori-next-chapter',
+  'nekori-chapter-summary',
+  'nekori-reader-feedback',
+  'nekori-image-error',
+].join(',');
+const DOCUMENT_POSITION_FOLLOWING = 4;
+const DEFAULT_IMAGE_LABEL = 'Image';
+const SENTENCE_END = /[.!?…。！？]$/;
 const normalizers = new WeakMap<ReadonlyArray<TtsNormalizationRule>, TtsTextNormalizer>();
 const trimText: TtsTextNormalizer = (text) => text.trim();
 
@@ -31,13 +48,77 @@ export function readableParagraphs(
   return chapter ? readableBlocks(chapter, createTtsTextNormalizer(rules)) : [];
 }
 
+export function formatImageAnnouncement(
+  mode: TtsReadImagesMode,
+  alt: string | null | undefined,
+  imageLabel = DEFAULT_IMAGE_LABEL,
+): string | null {
+  if (mode === 'off') return null;
+  const label = punctuate(normalizeInlineWhitespace(imageLabel) || DEFAULT_IMAGE_LABEL);
+  if (mode === 'alt') {
+    const cleanedAlt = normalizeInlineWhitespace(alt ?? '');
+    if (cleanedAlt) return `${label} ${punctuate(cleanedAlt)}`;
+  }
+  return label;
+}
+
+export function hasChapterImages(root: ParentNode, chapterId: string | null): boolean {
+  const chapter = findChapter(root, chapterId);
+  return chapter ? chapterImages(chapter).length > 0 : false;
+}
+
 export function extractParagraphText(
   root: ParentNode,
   chapterId: string | null,
   rules?: ReadonlyArray<TtsNormalizationRule>,
+  options?: ExtractParagraphTextOptions,
 ): string {
+  const chapter = findChapter(root, chapterId);
+  if (!chapter) return '';
   const normalize = createTtsTextNormalizer(rules);
-  return readableParagraphs(root, chapterId, rules).map((element) => normalize(element.innerText)).join('\n');
+  const blocks = readableBlocks(chapter, normalize);
+  const readImages = options?.readImages ?? 'off';
+  const imageLabel = options?.imageLabel;
+  if (readImages === 'off') {
+    return blocks.map((element) => normalize(element.innerText)).join('\n');
+  }
+  const images = chapterImages(chapter);
+  if (blocks.length === 0) {
+    const onlyImages = images
+      .map((image) => formatImageAnnouncement(readImages, image.getAttribute('alt'), imageLabel))
+      .filter((text): text is string => text !== null);
+    return onlyImages.join('\n');
+  }
+  const texts = blocks.map((element) => normalize(element.innerText));
+  if (images.length === 0) return texts.join('\n');
+  // Merge image announcements into the next readable block (or the last block when trailing)
+  // so paragraph line count and highlight/seek indices stay aligned with readableBlocks.
+  const pending: string[] = [];
+  const out: string[] = [];
+  let blockIndex = 0;
+  let imageIndex = 0;
+  while (blockIndex < blocks.length || imageIndex < images.length) {
+    const block = blocks[blockIndex];
+    const image = images[imageIndex];
+    if (!image || (block && (block.compareDocumentPosition(image) & DOCUMENT_POSITION_FOLLOWING) !== 0)) {
+      let text = texts[blockIndex] ?? '';
+      if (pending.length > 0) {
+        text = `${pending.join(' ')} ${text}`;
+        pending.length = 0;
+      }
+      out.push(text);
+      blockIndex++;
+    } else {
+      const announcement = formatImageAnnouncement(readImages, image.getAttribute('alt'), imageLabel);
+      if (announcement) pending.push(announcement);
+      imageIndex++;
+    }
+  }
+  if (pending.length > 0) {
+    if (out.length > 0) out[out.length - 1] += ` ${pending.join(' ')}`;
+    else out.push(...pending);
+  }
+  return out.join('\n');
 }
 
 export function firstVisibleParagraph(
@@ -75,7 +156,7 @@ export function readableBlocks(root: ParentNode, normalize: TtsTextNormalizer = 
   const blocks: HTMLElement[] = [];
   const visit = (element: Element): void => {
     if (isReadableBlock(element) && normalize((element as HTMLElement).innerText).length > 0 &&
-        !element.closest('#nekori-image-modal,#nekori-tts-controller,#nekori-next-chapter')) {
+        !element.closest(EXCLUDED_CONTAINERS)) {
       blocks.push(element as HTMLElement);
     }
     Array.from(element.children).forEach(visit);
@@ -106,6 +187,19 @@ function findChapter(root: ParentNode, chapterId: string | null): HTMLElement | 
   if (chapterId === null) return root.querySelector<HTMLElement>(CHAPTER_TAG_NAME);
   return Array.from(root.querySelectorAll<HTMLElement>(CHAPTER_TAG_NAME))
     .find((element) => element.getAttribute(CHAPTER_ID_ATTR) === chapterId) ?? null;
+}
+
+function chapterImages(chapter: HTMLElement): HTMLImageElement[] {
+  return Array.from(chapter.querySelectorAll<HTMLImageElement>('img'))
+    .filter((image) => !image.closest(EXCLUDED_CONTAINERS));
+}
+
+function normalizeInlineWhitespace(value: string): string {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+function punctuate(text: string): string {
+  return SENTENCE_END.test(text) ? text : `${text}.`;
 }
 
 function isReadableBlock(element: Element): boolean {

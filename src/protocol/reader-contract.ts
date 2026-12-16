@@ -6,7 +6,7 @@ export const READER_COMMANDS = [
   'chapter.setLoadingNext', 'chapter.setNoMore', 'scroll.restoreVertical', 'scroll.byViewport',
   'scroll.seekVertical', 'scroll.autoStart', 'scroll.autoStop', 'scroll.autoStatus', 'layout.configure',
   'layout.move', 'layout.seekUnit', 'layout.seekPercent', 'layout.reflow', 'layout.prepareTurn',
-  'layout.finishTurn', 'tts.highlight', 'tts.clearHighlight', 'tts.extractText',
+  'layout.finishTurn', 'tts.highlight', 'tts.clearHighlight', 'tts.extractText', 'tts.hasImages',
   'tts.firstVisibleParagraph', 'tts.taggedParagraph', 'selection.read', 'selection.readAnchor',
   'selection.clear', 'selection.blur', 'style.apply', 'ui.configure', 'ui.setTtsEnabled',
   'ui.setBionic', 'ui.refresh', 'ui.configureNextChapter', 'scrollTracking.configure', 'anchors.install',

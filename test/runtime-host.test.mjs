@@ -203,3 +203,46 @@ test('document configure and patch update the public context and emit local stat
   assert.equal(changes[1].event, 'menuvisibilitychange');
   host.dispose();
 });
+
+test('queues pre-ready requests until after ready and drops aborted queued requests without sending cancel', async () => {
+  const transport = new TestTransport();
+  const host = makeHost(transport);
+  const abortedController = new AbortController();
+  let keptRequest;
+  let abortedRequest;
+  let releaseInit;
+  const initGate = new Promise((resolve) => { releaseInit = resolve; });
+
+  const started = host.start([async () => {
+    abortedRequest = host.request('image.errorReason', { url: 'https://cdn.test/cancelled.png' }, abortedController.signal);
+    keptRequest = host.request('image.errorReason', { url: 'https://cdn.test/kept.png' });
+    abortedController.abort();
+    await initGate;
+  }]);
+
+  await assert.rejects(abortedRequest, { name: 'AbortError' });
+  assert.deepEqual(transport.sent.map(({ kind, method }) => [kind, method]), [
+    ['boot', undefined],
+  ]);
+
+  releaseInit();
+  await started;
+
+  assert.deepEqual(transport.sent.map(({ kind, method }) => [kind, method]), [
+    ['boot', undefined],
+    ['ready', undefined],
+    ['command', 'image.errorReason'],
+  ]);
+  const sentCommand = transport.sent[2];
+  assert.deepEqual(sentCommand.payload, { url: 'https://cdn.test/kept.png' });
+
+  transport.receive({
+    protocolVersion: 1,
+    documentId: config.documentId,
+    kind: 'result',
+    requestId: sentCommand.requestId,
+    payload: 'HTTP 404',
+  });
+  assert.equal(await keptRequest, 'HTTP 404');
+  host.dispose();
+});

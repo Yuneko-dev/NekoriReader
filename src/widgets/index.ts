@@ -10,12 +10,14 @@ import { createTtsController } from '../tts/controller.ts';
 import { registerTtsDomCommands } from '../tts/highlight.ts';
 import { createImageModal } from './image-modal.ts';
 import { observeImageLoading } from './image-loading.ts';
+import { createImageErrors } from './image-errors.ts';
 import { createInlineFeedback } from './feedback.ts';
 import { registerSummaryCommands } from '../summary/index.ts';
 import { registerStyleCommand } from '../styles/reader.ts';
 import type { ReaderConfig } from '../protocol/reader-config.ts';
 import type { ReaderHost, ReaderLayout, Unsubscribe } from '../protocol/reader-api.ts';
 export { installGestureOwnership } from '../interactions/gestures.ts';
+export { installImageErrorCapture } from './image-errors.ts';
 
 export interface CreateWidgetsOptions {
   root: HTMLElement;
@@ -35,6 +37,7 @@ export function createWidgets({ root, host, config, layout }: CreateWidgetsOptio
   const closeLabel = config.ui?.labels.imageClose ?? config.strings.imageClose ?? 'Close image';
   const imageModal = createImageModal(mount, closeLabel);
   const stopImages = observeImageLoading(root);
+  const imageErrors = createImageErrors(root, host, layout);
   const tts = createTtsController(root, mount, host, config);
   let bionicEnabled = config.ui?.bionicEnabled ?? false;
   const bionic = createBionicReading(root, bionicEnabled, () => config.runtime.editing);
@@ -78,6 +81,7 @@ export function createWidgets({ root, host, config, layout }: CreateWidgetsOptio
   const refresh = (): void => {
     tts.refresh();
     bionic.setEnabled(bionicEnabled);
+    imageErrors.refresh();
   };
   const unsubscribeState = host.events.subscribe('document.stateChanged', ({ runtime }) => {
     Object.assign(config.runtime, runtime);
@@ -96,6 +100,7 @@ export function createWidgets({ root, host, config, layout }: CreateWidgetsOptio
       bionic.dispose();
       tts.dispose();
       imageModal.dispose();
+      imageErrors.dispose();
       stopImages();
     },
   };

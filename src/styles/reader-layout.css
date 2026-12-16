@@ -84,7 +84,8 @@ body:has(.nekori-reader.is-paged) {
     touch-action: none;
 }
 
-.nekori-reader.is-paged[data-reader-writing-mode="vertical-rl"] img {
+.nekori-reader.is-paged[data-reader-writing-mode="vertical-rl"] img,
+.nekori-reader.is-paged[data-reader-writing-mode="vertical-rl"] nekori-image-error {
     max-block-size: 100%;
     max-inline-size: 100%;
 }
@@ -102,6 +103,13 @@ body:has(.nekori-reader.is-paged) {
     max-block-size: calc(100vh - var(--reader-margin-top) - var(--reader-margin-bottom));
     max-block-size: calc(100dvh - var(--reader-margin-top) - var(--reader-margin-bottom));
     object-fit: contain;
+}
+
+.nekori-reader.is-paged nekori-image-error {
+    max-block-size: calc(100vh - var(--reader-margin-top) - var(--reader-margin-bottom));
+    max-block-size: calc(100dvh - var(--reader-margin-top) - var(--reader-margin-bottom));
+    break-inside: avoid;
+    page-break-inside: avoid;
 }
 
 .nekori-reader.is-paged .nekori-chapter-divider {

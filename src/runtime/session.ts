@@ -34,6 +34,11 @@ interface PendingRequest {
   abortListener?: () => void;
 }
 
+interface QueuedRequest {
+  id: string;
+  envelope: ReaderCommandEnvelope;
+}
+
 export function createRuntimeSession(
   config: Pick<ReaderConfig, 'documentId'>,
   transport: NativeReaderTransport,
@@ -45,6 +50,7 @@ export function createRuntimeSession(
   let readySent = false;
   let lastError: Error | null = null;
   const queuedEvents: string[] = [];
+  const queuedRequests: QueuedRequest[] = [];
   const pending = new Map<string, PendingRequest>();
   const activeCommands = new Map<string, AbortController>();
   const commands = new Map<string, ReaderCommandHandler>();
@@ -61,6 +67,14 @@ export function createRuntimeSession(
       if (event !== undefined) transport.postMessage(event);
     }
     if (disposed) queuedEvents.length = 0;
+  };
+
+  const flushQueuedRequests = (): void => {
+    while (!disposed && queuedRequests.length > 0) {
+      const queued = queuedRequests.shift();
+      if (queued && pending.has(queued.id)) send(queued.envelope);
+    }
+    if (disposed) queuedRequests.length = 0;
   };
 
   const rejectPending = (id: string, error: Error): void => {
@@ -160,6 +174,7 @@ export function createRuntimeSession(
         send({ protocolVersion: READER_PROTOCOL_VERSION, documentId: config.documentId, kind: 'ready' });
         readySent = true;
         flushQueuedEvents();
+        flushQueuedRequests();
       }
     },
     emit(name, payload) {
@@ -179,19 +194,32 @@ export function createRuntimeSession(
       if (disposed) return Promise.reject(new Error('Reader document has been disposed'));
       if (signal?.aborted) return Promise.reject(abortError());
       const requestId = `${config.documentId}:${++requestCounter}`;
+      const envelope: ReaderCommandEnvelope = {
+        protocolVersion: READER_PROTOCOL_VERSION,
+        documentId: config.documentId,
+        kind: 'command',
+        requestId,
+        method: name,
+        payload,
+      };
       return new Promise((resolve, reject) => {
         const item: PendingRequest = { resolve, reject };
         if (signal) {
           item.signal = signal;
           item.abortListener = () => {
             if (!pending.has(requestId)) return;
+            const queuedIndex = queuedRequests.findIndex((queued) => queued.id === requestId);
+            if (queuedIndex >= 0) queuedRequests.splice(queuedIndex, 1);
             rejectPending(requestId, abortError());
-            send({ protocolVersion: READER_PROTOCOL_VERSION, documentId: config.documentId, kind: 'cancel', requestId });
+            if (queuedIndex < 0) {
+              send({ protocolVersion: READER_PROTOCOL_VERSION, documentId: config.documentId, kind: 'cancel', requestId });
+            }
           };
           signal.addEventListener('abort', item.abortListener, { once: true });
         }
         pending.set(requestId, item);
-        send({ protocolVersion: READER_PROTOCOL_VERSION, documentId: config.documentId, kind: 'command', requestId, method: name, payload });
+        if (!readySent) queuedRequests.push({ id: requestId, envelope });
+        else send(envelope);
       });
     },
     onEvent(name, listener) {
@@ -219,6 +247,7 @@ export function createRuntimeSession(
       listeners.clear();
       commands.clear();
       queuedEvents.length = 0;
+      queuedRequests.length = 0;
     },
   };
 }

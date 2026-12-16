@@ -1,7 +1,20 @@
 import { CHAPTER_ID_ATTR, CHAPTER_TAG_NAME } from '../chapters/metadata.ts';
 import type { ReaderHost, Unsubscribe } from '../protocol/reader-api.ts';
+import { IMAGE_ERROR_TAG, IMAGE_FAILED_ATTR } from '../widgets/image-errors.ts';
 
 const EDITABLE_ATTR = 'data-nekori-editable';
+
+export function cleanChapterHtml(chapter: HTMLElement): string {
+  if (!chapter.querySelector(`${IMAGE_ERROR_TAG},[${IMAGE_FAILED_ATTR}]`)) {
+    return chapter.innerHTML;
+  }
+  const copy = chapter.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll(IMAGE_ERROR_TAG).forEach((box) => box.remove());
+  copy.querySelectorAll(`[${IMAGE_FAILED_ATTR}]`).forEach((element) => {
+    element.removeAttribute(IMAGE_FAILED_ATTR);
+  });
+  return copy.innerHTML;
+}
 
 export function registerEditingCommands(host: ReaderHost): Unsubscribe[] {
   const document = host.root.ownerDocument;
@@ -29,7 +42,7 @@ export function registerEditingCommands(host: ReaderHost): Unsubscribe[] {
     document.designMode = 'off';
     for (const chapter of targets) {
       const id = chapter.getAttribute(CHAPTER_ID_ATTR);
-      if (id !== null && !snapshots.has(id)) snapshots.set(id, chapter.innerHTML);
+      if (id !== null && !snapshots.has(id)) snapshots.set(id, cleanChapterHtml(chapter));
       chapter.setAttribute('contenteditable', 'true');
       chapter.setAttribute(EDITABLE_ATTR, '1');
       chapter.setAttribute('tabindex', '0');
@@ -44,7 +57,7 @@ export function registerEditingCommands(host: ReaderHost): Unsubscribe[] {
   const saveAndExit = (): void => {
     const contents = chapters().map((chapter) => ({
       id: chapter.getAttribute(CHAPTER_ID_ATTR) ?? '',
-      content: chapter.innerHTML,
+      content: cleanChapterHtml(chapter),
     }));
     if (host.config.mode === 'reader' && snapshots.size > 0 && contents.length > 0) {
       host.emit('edit.save', { content: JSON.stringify(contents) });
