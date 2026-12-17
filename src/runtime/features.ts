@@ -18,6 +18,10 @@ type FeatureInput = Pick<ReaderConfig,
   'mode' | 'contentType' | 'features' | 'runtime' | 'layout' | 'player' |
   'scrollTracking' | 'markShortChapterAsRead' | 'pluginJavaScript'>;
 
+export function isVideoDocument(config: Pick<ReaderConfig, 'contentType' | 'player'>): boolean {
+  return config.contentType === 'video' || !!config.player;
+}
+
 /**
  * One immutable selection per document. Flags can disable a feature; true never
  * supplies missing resources or bypasses a host restriction. Existing hosts
@@ -26,7 +30,7 @@ type FeatureInput = Pick<ReaderConfig,
 export function resolveReaderFeatures(config: FeatureInput): ReaderFeatures {
   const flags = config.features;
   const interactive = config.mode !== 'download';
-  const video = config.contentType === 'video' || !!config.player;
+  const video = isVideoDocument(config);
   return Object.freeze({
     widgets: interactive && flags?.widgets !== false,
     player: !!config.player && flags?.player !== false,

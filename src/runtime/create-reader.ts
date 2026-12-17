@@ -1,5 +1,6 @@
-import { resolveReaderFeatures } from './features.ts';
+import { isVideoDocument, resolveReaderFeatures } from './features.ts';
 import { createLayout, createScrollTracking, observeShortChapter, type ScrollTrackingController } from '../layout/index.ts';
+import type { LayoutConfig } from '../layout/types.ts';
 import { createPlayer } from '../media/index.ts';
 import { createWidgets } from '../widgets/index.ts';
 import { installImageErrorCapture } from '../widgets/image-errors.ts';
@@ -29,6 +30,7 @@ export function createReader({ root, host, config }: CreateReaderOptions): Reade
   const global = view as Window & { nekori?: ReaderApi };
 
   const features = resolveReaderFeatures(config);
+  const video = isVideoDocument(config);
   let disposeImageErrorCapture: (() => void) | null = features.widgets
     ? installImageErrorCapture(host, root.ownerDocument)
     : null;
@@ -66,7 +68,7 @@ export function createReader({ root, host, config }: CreateReaderOptions): Reade
       if (config.mode !== 'download') initializeInitialContent(readerRoot, host.config);
       if (config.mode !== 'download') {
         layout = createLayout({ root: readerRoot, host });
-        layout.configure(config.layout ?? {
+        const initialLayout: LayoutConfig = config.layout ?? {
           enabled: false,
           spread: 'single',
           direction: 'ltr',
@@ -74,8 +76,9 @@ export function createReader({ root, host, config }: CreateReaderOptions): Reade
           infinite: config.runtime.infinite,
           threshold: 0.8,
           chapterId: config.chapter.id,
-        });
-        registerLayoutCommands(host, layout, readerRoot);
+        };
+        layout.configure(effectiveLayoutConfig(initialLayout, video));
+        registerLayoutCommands(host, layout, readerRoot, video);
         if (features.scrollTracking) registerScrollTracking(host, readerRoot, config, () => layout?.enabled === true, (controller, dispose) => {
           trackingController = controller;
           disposeTracking = dispose;
@@ -137,7 +140,7 @@ function waitForReaderRoot(root: HTMLElement, host: ReaderHost): Promise<HTMLEle
   });
 }
 
-function registerLayoutCommands(host: ReaderHost, layout: ReaderLayout, root: HTMLElement): void {
+function registerLayoutCommands(host: ReaderHost, layout: ReaderLayout, root: HTMLElement, video: boolean): void {
   host.onCommand('layout.move', (payload) => {
     const delta = numberField(payload, 'delta');
     if (delta !== -1 && delta !== 1) throw new TypeError('layout.move delta must be -1 or 1');
@@ -174,8 +177,12 @@ function registerLayoutCommands(host: ReaderHost, layout: ReaderLayout, root: HT
         (payload.direction !== 'ltr' && payload.direction !== 'rtl') || typeof payload.vertical !== 'boolean' ||
         typeof payload.infinite !== 'boolean' || typeof payload.threshold !== 'number' ||
         typeof payload.chapterId !== 'string') throw new TypeError('Invalid layout.configure payload');
-    layout.configure(payload as unknown as NonNullable<ReaderConfig['layout']>);
+    layout.configure(effectiveLayoutConfig(payload as unknown as LayoutConfig, video));
   });
+}
+
+function effectiveLayoutConfig(layoutConfig: LayoutConfig, video: boolean): LayoutConfig {
+  return video && layoutConfig.enabled ? { ...layoutConfig, enabled: false } : layoutConfig;
 }
 
 function registerScrollTracking(

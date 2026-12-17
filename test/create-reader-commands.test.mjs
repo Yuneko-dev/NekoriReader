@@ -26,10 +26,17 @@ async function mount(t, options = {}) {
   const chapter = { getAttribute: () => '42', scrollIntoView: record('scroll') };
   const root = { querySelectorAll: () => [chapter] };
   root.ownerDocument = { defaultView: {}, querySelector: () => root };
-  const layout = { enabled: false, configure: record('configure'), moveBy: record('move', false),
+  const layout = {
+    enabled: false,
+    configure(next) {
+      layout.enabled = next.enabled;
+      calls.push(['configure', next]);
+    },
+    moveBy: record('move', false),
     seekUnit: record('unit'), seekPercent: record('percent'), reflow: record('reflow'),
     prepareSilentTurn: record('prepare'), finishSilentTurn: record('finish'), revealElement: record('reveal', true),
-    dispose: record('layout.dispose') };
+    dispose: record('layout.dispose'),
+  };
   const tracking = Object.fromEntries(['configure','dispose','resetChapterTracking','setLoadingNext','setNoMoreChapters']
     .map(name => [name, record('tracking.' + name)]));
   globalThis.readerServices = { createLayout: () => layout, createScrollTracking: () => tracking,
@@ -113,5 +120,40 @@ test('ready rejects on startup failure and reports it through the mode-specific 
     assert.deepEqual(events, [mode === 'download'
       ? ['media.download.error', { code: 'runtime_initialization_failed', message: 'startup failed' }]
       : ['reader.error', { message: 'startup failed' }]]);
+  }
+});
+
+test('video documents force paged layout off initially and on layout.configure commands', async t => {
+  const paged = { enabled: true, spread: 'single', direction: 'ltr', vertical: false, infinite: false, threshold: 0.8, chapterId: '42' };
+  const playback = { mode: 'playback', video: { path: '/v', progress: 0 } };
+  const cases = [
+    { contentType: 'video', player: undefined },
+    { contentType: 'video', player: playback },
+    { player: playback },
+  ];
+  for (const variant of cases) {
+    const { api, calls, commands } = await mount(t, { ...variant, layout: { ...paged } });
+    assert.equal(api.layout.enabled, false);
+    assert.deepEqual(calls.find(([name]) => name === 'configure'), ['configure', { ...paged, enabled: false }]);
+    const incoming = { ...paged };
+    commands['layout.configure'](incoming);
+    assert.equal(api.layout.enabled, false);
+    assert.equal(incoming.enabled, true);
+    assert.deepEqual(calls.at(-1), ['configure', { ...paged, enabled: false }]);
+  }
+});
+
+test('image and mixed documents keep paged layout enabled initially and on layout.configure commands', async t => {
+  const paged = { enabled: true, spread: 'single', direction: 'ltr', vertical: false, infinite: false, threshold: 0.8, chapterId: '42' };
+  for (const contentType of ['image', 'mixed']) {
+    const initial = await mount(t, { contentType, layout: { ...paged } });
+    assert.equal(initial.api.layout.enabled, true);
+    assert.deepEqual(initial.calls.find(([name]) => name === 'configure'), ['configure', paged]);
+
+    const toggled = await mount(t, { contentType, layout: { ...paged, enabled: false } });
+    assert.equal(toggled.api.layout.enabled, false);
+    toggled.commands['layout.configure'](paged);
+    assert.equal(toggled.api.layout.enabled, true);
+    assert.deepEqual(toggled.calls.at(-1), ['configure', paged]);
   }
 });

@@ -25,6 +25,13 @@ test('legacy host and video chapter choose identical player capabilities', () =>
   assert.equal(resolveReaderFeatures({ ...config, contentType: 'video' }).player, false);
 });
 
+test('video contentType without player config disables scroll tracking and short-chapter marking', () => {
+  assert.deepEqual(
+    resolveReaderFeatures({ ...config, contentType: 'video', player: undefined }),
+    { ...normal, player: false, scrollTracking: false, markShortChapter: false },
+  );
+});
+
 test('download mode keeps media but cannot enable interactive features', () => {
   const result = resolveReaderFeatures({ ...config, mode: 'download', player: { mode: 'download' },
     features: { widgets: true, scrollTracking: true, markShortChapter: true } });
