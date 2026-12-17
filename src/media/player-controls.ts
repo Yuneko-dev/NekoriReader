@@ -79,6 +79,7 @@ export function stripUnsupportedControls(skin: HTMLElement): void {
   const shadow = skin.shadowRoot;
   if (!shadow) throw new Error(`${skin.localName} shadow root is unavailable`);
   shadow.querySelectorAll("media-cast-button, media-airplay-button, media-pip-button").forEach((control) => {
+    if (!control.id) return;
     shadow.querySelectorAll("media-tooltip[trigger]").forEach((tooltip) => {
       if (tooltip.getAttribute("trigger") === control.id) tooltip.remove();
     });

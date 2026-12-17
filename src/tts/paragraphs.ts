@@ -21,6 +21,8 @@ const EXCLUDED_CONTAINERS = [
   'nekori-reader-feedback',
   'nekori-image-error',
 ].join(',');
+const EXCLUDED_IMAGE_ANCESTORS = `${EXCLUDED_CONTAINERS},[hidden],[aria-hidden="true" i]`;
+const DECORATIVE_IMAGE_ROLES = new Set(['presentation', 'none']);
 const DOCUMENT_POSITION_FOLLOWING = 4;
 const DEFAULT_IMAGE_LABEL = 'Image';
 const SENTENCE_END = /[.!?…。！？]$/;
@@ -191,7 +193,13 @@ function findChapter(root: ParentNode, chapterId: string | null): HTMLElement | 
 
 function chapterImages(chapter: HTMLElement): HTMLImageElement[] {
   return Array.from(chapter.querySelectorAll<HTMLImageElement>('img'))
-    .filter((image) => !image.closest(EXCLUDED_CONTAINERS));
+    .filter((image) => !isHiddenOrDecorativeImage(image));
+}
+
+function isHiddenOrDecorativeImage(image: HTMLImageElement): boolean {
+  if (image.hidden || image.closest(EXCLUDED_IMAGE_ANCESTORS)) return true;
+  const role = image.getAttribute('role')?.trim().toLowerCase();
+  return role !== undefined && DECORATIVE_IMAGE_ROLES.has(role);
 }
 
 function normalizeInlineWhitespace(value: string): string {

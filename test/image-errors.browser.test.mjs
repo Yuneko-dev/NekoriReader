@@ -366,3 +366,129 @@ browserTest(test, 'unwrapResponsive and data-td-original retry fallback recover 
     await browser.close();
   }
 });
+
+browserTest(test, 'player poster images are ignored and refresh prunes single-sided image/box removals', async () => {
+  const [readerJs, readerCss] = await compileReaderAssets();
+  const browser = await chromium.launch({ executablePath: chromiumPath });
+  try {
+    const page = await browser.newPage({ viewport: { width: 480, height: 800 } });
+
+    await page.route('https://reader.test/reader.js', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/javascript', body: readerJs }));
+    await page.route('https://cdn.test/poster-404.png', (route) =>
+      route.fulfill({ status: 404, body: 'missing poster' }));
+    await page.route('https://cdn.test/orphan-img.png', (route) =>
+      route.fulfill({ status: 404, body: 'missing' }));
+    await page.route('https://cdn.test/orphan-box.png', (route) =>
+      route.fulfill({ status: 404, body: 'missing' }));
+
+    const config = makeConfig({ documentId: 'prune-poster-doc' });
+    await page.setContent(`<!doctype html><html><head>
+      <style>${readerCss}</style>
+      <script>
+        window.__nekoriNativeTransport = {
+          onmessage: null,
+          postMessage(raw) {
+            const msg = JSON.parse(raw);
+            if (msg.kind === 'command' && msg.method === 'image.errorReason') {
+              queueMicrotask(() => {
+                this.onmessage?.({
+                  data: JSON.stringify({
+                    protocolVersion: 1,
+                    documentId: msg.documentId,
+                    kind: 'result',
+                    requestId: msg.requestId,
+                    payload: null,
+                  }),
+                });
+              });
+            }
+          },
+        };
+        window.__sendCommand = (method, payload = {}) => {
+          window.__nekoriNativeTransport.onmessage?.({
+            data: JSON.stringify({
+              protocolVersion: 1,
+              documentId: 'prune-poster-doc',
+              kind: 'command',
+              requestId: 'cmd-' + Math.random().toString(36).slice(2),
+              method,
+              payload,
+            }),
+          });
+        };
+      </script>
+      <script id="nekori-reader-config" type="application/json">${JSON.stringify(config)}</script>
+      <script src="https://reader.test/reader.js"></script>
+    </head><body>
+      <main id="nekori-reader" class="nekori-reader" data-nekori-reader-root>
+        <div id="nekori-player-container">
+          <video-skin>
+            <img id="poster" slot="poster" src="https://cdn.test/poster-404.png" alt="">
+          </video-skin>
+        </div>
+        <nekori-chapter class="nekori-chapter" data-nekori-chapter-id="1">
+          <img id="orphan-img" src="https://cdn.test/orphan-img.png" width="100%" height="24" alt="A">
+          <img id="orphan-box" src="https://cdn.test/orphan-box.png" alt="B">
+        </nekori-chapter>
+        <div id="reader-ui"></div>
+      </main>
+    </body></html>`);
+
+    await page.waitForFunction(() => window.nekori !== undefined);
+    await page.evaluate(() => window.nekori.ready);
+    await page.waitForFunction(() => document.querySelectorAll('nekori-image-error').length === 2);
+
+    const initial = await page.evaluate(() => {
+      const poster = document.getElementById('poster');
+      const orphanImg = document.getElementById('orphan-img');
+      const orphanImgBox = orphanImg.nextElementSibling;
+      return {
+        posterHasFailed: poster.hasAttribute('data-nekori-image-failed'),
+        posterBoxes: document.querySelectorAll('#nekori-player-container nekori-image-error').length,
+        percentBoxWidth: orphanImgBox.style.width,
+        tinyBoxHeight: orphanImgBox.style.height,
+        tinyBoxAspect: orphanImgBox.style.aspectRatio,
+      };
+    });
+    assert.deepEqual(initial, {
+      posterHasFailed: false,
+      posterBoxes: 0,
+      percentBoxWidth: '',
+      tinyBoxHeight: '',
+      tinyBoxAspect: '',
+    });
+
+    // Single-sided removals:
+    // 1) Remove #orphan-img while leaving its error box connected -> ui.refresh removes the orphan box.
+    // 2) Remove #orphan-box's error box and clear its src (e.g. edit mode) -> ui.refresh clears data-nekori-image-failed.
+    const afterRefresh = await page.evaluate(() => {
+      const imgA = document.getElementById('orphan-img');
+      const boxA = imgA.nextElementSibling;
+      imgA.remove();
+
+      const imgB = document.getElementById('orphan-box');
+      const boxB = imgB.nextElementSibling;
+      boxB.remove();
+      imgB.removeAttribute('src');
+
+      window.__sendCommand('ui.refresh');
+      return {
+        boxAConnected: boxA.isConnected,
+        totalBoxes: document.querySelectorAll('nekori-image-error').length,
+        imgBFailedAttr: imgB.hasAttribute('data-nekori-image-failed'),
+        imgBDisplay: getComputedStyle(imgB).display,
+      };
+    });
+    assert.deepEqual(afterRefresh, {
+      boxAConnected: false,
+      totalBoxes: 0,
+      imgBFailedAttr: false,
+      imgBDisplay: 'block',
+    });
+
+    await page.close();
+  } finally {
+    await browser.close();
+  }
+});

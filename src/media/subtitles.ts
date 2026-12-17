@@ -21,6 +21,7 @@ export class SubtitleManager {
   private readonly document: Document;
   private readonly log: (message: string) => void;
   private readonly abortController = new AbortController();
+  private media: HTMLMediaElement | null = null;
   private disposed = false;
 
   constructor(
@@ -53,20 +54,29 @@ export class SubtitleManager {
         const prepared = { label, lang: track.lang || "", src, default: Boolean(track.default) };
         this.prepared.push(prepared);
         this.objectUrls.add(src);
-        if (media) this.append(media, prepared);
+        const target = media ?? this.media;
+        if (target) this.append(target, prepared);
         this.log(`Subtitle added: ${label}`);
       } catch (error) {
+        if (this.disposed) return;
         this.log(`Subtitle "${label}" failed: ${errorMessage(error)}`);
       }
     }
   }
 
   attach(media: HTMLMediaElement): void {
+    if (this.disposed) return;
+    this.media = media;
     for (const subtitle of this.prepared) this.append(media, subtitle);
+  }
+
+  detach(): void {
+    this.media = null;
   }
 
   dispose(): void {
     this.disposed = true;
+    this.media = null;
     this.abortController.abort();
     for (const url of this.objectUrls) URL.revokeObjectURL(url);
     this.objectUrls.clear();

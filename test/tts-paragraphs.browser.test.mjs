@@ -129,6 +129,12 @@ browserTest(test, 'TTS hasImages, readImages announcements, and bionic exclusion
         <nekori-image-error><img src="https://example.test/in-error.png"></nekori-image-error>
         <nekori-chapter-summary><img src="https://example.test/in-summary.png"></nekori-chapter-summary>
         <nekori-reader-feedback><img src="https://example.test/in-feedback.png"></nekori-reader-feedback>
+        <img src="https://example.test/hidden-self.png" hidden alt="Hidden self">
+        <img src="https://example.test/aria-hidden-self.png" aria-hidden="true" alt="Aria hidden self">
+        <img src="https://example.test/presentation.png" role="presentation" alt="Decorative">
+        <img src="https://example.test/role-none.png" role="none" alt="None">
+        <div hidden><img src="https://example.test/hidden-ancestor.png" alt="Hidden ancestor"></div>
+        <div aria-hidden="true"><img src="https://example.test/aria-hidden-ancestor.png" alt="Aria hidden ancestor"></div>
       </nekori-chapter>
     </main>`);
     await page.addScriptTag({ content: await bundleTtsCommands() });
@@ -160,6 +166,7 @@ browserTest(test, 'TTS hasImages, readImages announcements, and bionic exclusion
         imageMode: run('tts.extractText', { chapterId: 'mixed', readImages: 'image' }),
         altMode: run('tts.extractText', { chapterId: 'mixed', readImages: 'alt' }),
         localizedAlt: runLocalized('tts.extractText', { chapterId: 'mixed', readImages: 'alt' }),
+        noImagesAlt: run('tts.extractText', { chapterId: 'no-images', readImages: 'alt' }),
         onlyImagesAlt: run('tts.extractText', { chapterId: 'only-images', readImages: 'alt' }),
         onlyImagesOff: run('tts.extractText', { chapterId: 'only-images', readImages: 'off' }),
         bionicCounts,
@@ -174,6 +181,7 @@ browserTest(test, 'TTS hasImages, readImages announcements, and bionic exclusion
       imageMode: 'Opening paragraph.\nImage. Middle paragraph. Image.',
       altMode: 'Opening paragraph.\nImage. Castle at dawn! Middle paragraph. Image.',
       localizedAlt: 'Opening paragraph.\nHình ảnh. Castle at dawn! Middle paragraph. Hình ảnh.',
+      noImagesAlt: 'Plain prose only.',
       onlyImagesAlt: 'Image. First plate.\nImage. Second plate?',
       onlyImagesOff: '',
       bionicCounts: {

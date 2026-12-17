@@ -1,5 +1,6 @@
 import { createRuntimeHost } from '../runtime/host.ts';
 import { createReader } from '../runtime/create-reader.ts';
+import { resolveReaderFeatures } from '../runtime/features.ts';
 import { isRecord, READER_PROTOCOL_VERSION } from '../protocol/envelope.ts';
 import { readReaderConfig } from '../protocol/reader-config.ts';
 import type { ReaderConfig } from '../protocol/reader-config.ts';
@@ -27,7 +28,7 @@ export function startReaderDocument(
   if (!transport) throw new Error('Native reader transport is unavailable');
   const host = createRuntimeHost({ root, config, transport });
   if (config.mode !== 'download' && installGestures) host.onDispose(installGestures(host));
-  if (config.mode !== 'download' && installImageErrors) host.onDispose(installImageErrors(host, documentRoot));
+  if (resolveReaderFeatures(config).widgets && installImageErrors) host.onDispose(installImageErrors(host, documentRoot));
   host.boot();
   return createReader({ root, host, config });
 }

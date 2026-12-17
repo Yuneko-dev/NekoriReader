@@ -15,6 +15,7 @@ type VideoEngine = {
   setProtectionData?(data: Record<string, unknown>): void;
   attachSource?(url: string | null): void;
   on?(event: string, listener: (event: EngineError) => void): void;
+  off?(event: string, listener: (event: EngineError) => void): void;
 };
 type EngineError = { readonly error?: { readonly message?: string }; readonly event?: { readonly message?: string }; readonly message?: string };
 type VideoJsElement = HTMLMediaElement & {
@@ -47,6 +48,8 @@ export class PlayerController implements PlayerDelegate {
   private resumeOverlay: HTMLDivElement | null = null;
   private nextUpPopup: HTMLDivElement | null = null;
   private dashInstance: VideoEngine | null = null;
+  private dashErrorEvent: string | null = null;
+  private dashErrorHandler: ((event: EngineError) => void) | null = null;
   private progress: PlaybackProgress | null = null;
   private nextUpDismissed = false;
   private debugEnabled: boolean;
@@ -106,8 +109,8 @@ export class PlayerController implements PlayerDelegate {
       if (!engine) throw new Error("dash.js engine is unavailable");
       const { settings, protectionData } = buildDashSource(dashConfig.settings, dashConfig.protectionData);
       if (protectionData && Object.keys(protectionData).length > 0) {
-        const granted = await this.host.request("media.requestProtectedPlayback", {});
-        if (this.disposed) return;
+        const granted = await this.host.request("media.requestProtectedPlayback", {}, this.playbackAbort.signal);
+        if (this.disposed || this.videoElement !== video) return;
         if (granted !== true) {
           throw new Error("DRM video needs the device media identifier, which is not shared while incognito is on");
         }
@@ -116,10 +119,15 @@ export class PlayerController implements PlayerDelegate {
       }
       if (settings) video.source = { engine: { dashJs: settings } };
       this.dashInstance = engine;
-      engine.on?.(engine.events?.ERROR || "error", (event) => {
+      const errorEvent = engine.events?.ERROR || "error";
+      const onDashError = (event: EngineError): void => {
+        if (this.disposed || this.dashInstance !== engine) return;
         const detail = event.error?.message || event.event?.message || event.message || "unknown error";
         this.fail(`DASH playback failed: ${detail}`);
-      });
+      };
+      this.dashErrorEvent = errorEvent;
+      this.dashErrorHandler = onDashError;
+      engine.on?.(errorEvent, onDashError);
     });
   }
 
@@ -158,7 +166,7 @@ export class PlayerController implements PlayerDelegate {
   toggleDebug(): void { this.setDebug(!this.debugEnabled); }
 
   addSubtitles(tracks: SubtitleTrack | readonly SubtitleTrack[]): Promise<void> {
-    return this.subtitles.add(tracks, this.videoElement);
+    return this.subtitles.add(tracks);
   }
 
   dispose(): void {
@@ -207,6 +215,12 @@ export class PlayerController implements PlayerDelegate {
 
   private destroyCurrentMedia(): void {
     this.resumePrompt.cancel();
+    this.subtitles.detach();
+    if (this.dashInstance && this.dashErrorEvent && this.dashErrorHandler) {
+      this.dashInstance.off?.(this.dashErrorEvent, this.dashErrorHandler);
+    }
+    this.dashErrorEvent = null;
+    this.dashErrorHandler = null;
     this.dashInstance?.attachSource?.(null);
     this.dashInstance = null;
     this.progress?.dispose();
@@ -260,7 +274,7 @@ export class PlayerController implements PlayerDelegate {
     if (!video) return;
     try {
       await configure(video);
-      if (this.disposed) return;
+      if (this.disposed || this.videoElement !== video) return;
       video.src = String(url);
       video.addEventListener("loadedmetadata", () => this.tryPlay(video), { once: true, signal: this.playbackAbort.signal });
     } catch (error) {

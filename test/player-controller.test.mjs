@@ -87,9 +87,10 @@ test('iframe playback resolves relative sources, reports load failure and remove
   assert.deepEqual(events, [['reader.error', { message: 'Iframe failed to load' }]]);
 });
 
-function playback({ engine, grant = true, supported = true, nextChapter, brokenSkin = false } = {}) {
-  const calls = [], media = [], elements = [], dismiss = new EventTarget();
+function playback({ engine, grant = true, supported = true, nextChapter, brokenSkin = false, video = {}, fetchImpl } = {}) {
+  const calls = [], media = [], elements = [], dismiss = new EventTarget(), requestSignals = [];
   const document = {
+    baseURI: 'https://reader.test/',
     defaultView: { customElements: { get: () => true }, Hls: { isSupported: () => supported } },
     body: { append() {} },
     createElement(tag) {
@@ -116,10 +117,12 @@ function playback({ engine, grant = true, supported = true, nextChapter, brokenS
   };
   const player = createPlayer({
     root: { ownerDocument: document, prepend() {} },
-    nextChapter, request: async name => { calls.push(name); return grant; },
+    nextChapter,
+    fetch: fetchImpl,
+    request: async (name, _payload, signal) => { calls.push(name); requestSignals.push(signal); return grant; },
     emit: (name, payload) => calls.push([name, payload]),
-  }, { mode: 'playback', video: {} });
-  return { calls, media, player, elements, dismiss };
+  }, { mode: 'playback', video });
+  return { calls, media, player, elements, dismiss, requestSignals };
 }
 
 test('direct playback starts immediately; HLS waits for metadata and disables fragment capture', async () => {
@@ -139,25 +142,39 @@ test('protected DASH gates the source on permission and detaches it on disposal'
   for (const grant of [false, true]) {
     const applied = [];
     const engine = { setProtectionData: data => applied.push(data), attachSource: url => applied.push(url) };
-    const { calls, media, player } = playback({ grant, engine });
+    const { calls, media, player, requestSignals } = playback({ grant, engine });
     const config = { settings: { streaming: {} }, protectionData: { widevine: {} } };
     await player.playDash('/movie', config);
     assert.equal(calls[0], 'media.requestProtectedPlayback');
+    assert.ok(requestSignals[0] instanceof AbortSignal);
+    assert.equal(requestSignals[0].aborted, false);
     assert.equal(media[0].src, grant ? '/movie' : undefined);
     if (grant) assert.deepEqual(media[0].source.engine.dashJs, config.settings);
     else assert.match(calls[1][1].message, /incognito/);
     player.dispose();
+    assert.equal(requestSignals[0].aborted, true);
     assert.deepEqual(applied, grant ? [config.protectionData, null] : []);
   }
 });
 
-test('DASH engine errors reach the reader and a broken skin reports initialization failure', async () => {
+test('DASH engine errors reach the reader, detach on media swap/dispose, and a broken skin reports initialization failure', async () => {
   let report;
-  const { player, calls } = playback({ engine: { on: (_, listener) => { report = listener; } } });
+  const offCalls = [];
+  const engine = {
+    events: { ERROR: 'dashError' },
+    on: (event, listener) => { report = { event, listener }; },
+    off: (event, listener) => { offCalls.push([event, listener]); },
+  };
+  const { player, calls } = playback({ engine });
   await player.playDash('/manifest');
-  report({ error: { message: 'manifest expired' } });
+  assert.equal(report.event, 'dashError');
+  report.listener({ error: { message: 'manifest expired' } });
   assert.deepEqual(calls, [['reader.error', { message: 'DASH playback failed: manifest expired' }]]);
   player.dispose();
+  assert.deepEqual(offCalls, [['dashError', report.listener]]);
+  // Stale callback firing after disposal must be ignored.
+  report.listener({ error: { message: 'late stale error' } });
+  assert.equal(calls.length, 1);
 
   const broken = playback({ brokenSkin: true });
   await broken.player.playDirect('/clip');
@@ -165,6 +182,22 @@ test('DASH engine errors reach the reader and a broken skin reports initializati
   assert.equal(broken.calls[0][0], 'reader.error');
   assert.match(broken.calls[0][1].message, /initialization failed: .*shadow root/);
   broken.player.dispose();
+});
+
+test('constructor remote subtitles still attach when fetch resolves after mountVideo', async () => {
+  let resolveFetch;
+  const fetchPromise = new Promise((resolve) => { resolveFetch = resolve; });
+  const { media, player } = playback({
+    video: { subtitles: [{ label: 'Remote EN', lang: 'en', url: 'https://cdn.test/en.vtt' }] },
+    fetchImpl: () => fetchPromise,
+  });
+  await player.playDirect('/clip');
+  assert.equal(media[0].children.length, 0);
+  resolveFetch(new Response('WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello', { status: 200 }));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(media[0].children.length, 1);
+  assert.equal(media[0].children[0].label, 'Remote EN');
+  player.dispose();
 });
 
 test('dismiss hides next-up; subtitle diagnostics follow the debug toggle', async () => {

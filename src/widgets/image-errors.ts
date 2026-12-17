@@ -10,12 +10,16 @@ const DEFAULT_RETRY_LABEL = 'Retry';
 const DEFAULT_COPY_LABEL = 'Copy link';
 const EXCLUDED_IMAGE_CONTAINERS = [
   '#nekori-image-modal',
+  '#nekori-player-container',
   '#nekori-tts-controller',
   '#nekori-next-chapter',
   'nekori-chapter-summary',
   'nekori-reader-feedback',
   IMAGE_ERROR_TAG,
 ].join(',');
+const NUMERIC_PIXEL_ATTR = /^\d+(?:\.\d+)?$/;
+const MIN_BOX_WIDTH_PX = 200;
+const MIN_BOX_HEIGHT_PX = 100;
 
 const IMAGE_ERROR_CSS = `
 :host {
@@ -347,8 +351,14 @@ export function createImageErrors(
 
   const pruneDisconnected = (): void => {
     for (const state of Array.from(activeStates)) {
-      if (!state.box.isConnected && !state.img.isConnected) {
+      if (!state.img.isConnected) {
         state.controller.abort();
+        if (state.box.isConnected) state.box.remove();
+        records.delete(state.img);
+        activeStates.delete(state);
+      } else if (!state.box.isConnected) {
+        state.controller.abort();
+        state.img.removeAttribute(IMAGE_FAILED_ATTR);
         records.delete(state.img);
         activeStates.delete(state);
       }
@@ -454,12 +464,22 @@ function makeActionButton(doc: Document, label: string, onClick: () => void): HT
   return button;
 }
 
-function sizeLike(img: HTMLImageElement, box: HTMLElement): void {
-  const width = parseInt(img.getAttribute('width') ?? '', 10);
-  const height = parseInt(img.getAttribute('height') ?? '', 10);
-  if (width > 0) box.style.width = `${width}px`;
-  if (width > 0 && height > 0) box.style.aspectRatio = `${width} / ${height}`;
-  else if (height > 0) box.style.height = `${height}px`;
+export function sizeLike(img: HTMLImageElement, box: HTMLElement): void {
+  const width = parsePixelAttr(img.getAttribute('width'));
+  const height = parsePixelAttr(img.getAttribute('height'));
+  if (width >= MIN_BOX_WIDTH_PX) box.style.width = `${width}px`;
+  if (width >= MIN_BOX_WIDTH_PX && height >= MIN_BOX_HEIGHT_PX) {
+    box.style.aspectRatio = `${width} / ${height}`;
+  } else if (height >= MIN_BOX_HEIGHT_PX) {
+    box.style.minHeight = `${height}px`;
+  }
+}
+
+function parsePixelAttr(value: string | null): number {
+  const trimmed = value?.trim() ?? '';
+  if (!NUMERIC_PIXEL_ATTR.test(trimmed)) return 0;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
 function isTrackableImage(root: HTMLElement, img: HTMLImageElement): boolean {

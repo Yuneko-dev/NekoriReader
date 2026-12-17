@@ -41,3 +41,61 @@ test('a failed remote subtitle does not prevent a later inline track from attach
   manager.attach(media);
   assert.equal(elements.length, 1);
 });
+
+test('a remote subtitle that resolves after attach() still attaches to the active media element', async () => {
+  let resolveFetch;
+  const fetchPromise = new Promise((resolve) => { resolveFetch = resolve; });
+  const document = {
+    baseURI: 'https://reader.example/chapter',
+    createElement: (tag) => ({ tag, track: {} }),
+  };
+  const host = { fetch: () => fetchPromise };
+  const manager = new SubtitleManager(host, document, () => {});
+  const elements = [];
+  const media = { append: (element) => elements.push(element) };
+  try {
+    const pendingAdd = manager.add([{ label: 'English', lang: 'en', default: true, url: 'https://reader.example/en.vtt' }]);
+    manager.attach(media);
+    assert.equal(elements.length, 0);
+
+    resolveFetch(new Response('WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nLate arrival', { status: 200 }));
+    await pendingAdd;
+
+    assert.equal(elements.length, 1);
+    assert.equal(elements[0].label, 'English');
+    assert.equal(elements[0].srclang, 'en');
+    assert.equal(elements[0].track.mode, 'showing');
+  } finally {
+    manager.dispose();
+  }
+});
+
+test('detach() prevents late remote subtitles from attaching to a removed media element', async () => {
+  let resolveFetch;
+  const fetchPromise = new Promise((resolve) => { resolveFetch = resolve; });
+  const document = {
+    baseURI: 'https://reader.example/chapter',
+    createElement: (tag) => ({ tag, track: {} }),
+  };
+  const host = { fetch: () => fetchPromise };
+  const manager = new SubtitleManager(host, document, () => {});
+  const firstElements = [];
+  const secondElements = [];
+  const firstMedia = { append: (element) => firstElements.push(element) };
+  const secondMedia = { append: (element) => secondElements.push(element) };
+  try {
+    const pendingAdd = manager.add([{ label: 'Japanese', lang: 'ja', url: 'https://reader.example/ja.vtt' }]);
+    manager.attach(firstMedia);
+    manager.detach();
+
+    resolveFetch(new Response('WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nDetached', { status: 200 }));
+    await pendingAdd;
+
+    assert.equal(firstElements.length, 0);
+    manager.attach(secondMedia);
+    assert.equal(secondElements.length, 1);
+    assert.equal(secondElements[0].label, 'Japanese');
+  } finally {
+    manager.dispose();
+  }
+});
